@@ -58,8 +58,9 @@
   );
   const system = makeObject("system", ["openExternalUrl"], []);
   // Native pages (Sources/Native): the page reports its route and open
-  // dialogs; the app answers through window.__mahfinNav.
-  const native = makeObject("native", ["route", "overlay"], []);
+  // dialogs, and that titles arrived or left (it hears Jellyfin's socket);
+  // the app answers through window.__mahfinNav.
+  const native = makeObject("native", ["route", "overlay", "libraryChanged"], []);
   const win = makeObject("window", ["setCursorVisibility", "setFullscreen"], []);
 
   Object.defineProperty(window, "__mahfinEmit", {

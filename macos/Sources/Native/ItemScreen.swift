@@ -191,6 +191,9 @@ final class ItemScreen: ScreenView {
         load()   // progress and watched state may have changed in the player
     }
 
+    /// A new episode or season may have landed.
+    override func libraryChanged() { load() }
+
     private func load() {
         let api = ctx.api
         let uid = api.session.userId

@@ -94,6 +94,8 @@ class ScreenView: FlippedView {
     /// Shown again (back to this page): resume anything that runs on its own.
     func activate() { onScrolled?(scrolled) }
     func deactivate() {}
+    /// The library changed while this page was on screen (`NativeHost.libraryChanged`).
+    func libraryChanged() {}
 
     /// Stacks views top to bottom with a gap, skipping hidden ones; returns the bottom.
     @discardableResult

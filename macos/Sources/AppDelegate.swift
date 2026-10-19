@@ -71,6 +71,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if let state = WebRouteState(dict) { self?.native.route(state) }
         }
         shell.onNativeOverlay = { [weak self] open in self?.native.overlayChanged(open) }
+        shell.onNativeLibraryChanged = { [weak self] in self?.native.libraryChanged() }
 
         window.contentView = container
         window.makeKeyAndOrderFront(nil)

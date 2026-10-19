@@ -155,6 +155,12 @@ final class NativeHost {
         }
     }
 
+    /// Titles arrived or left (the web app heard Jellyfin say so): the page on
+    /// screen reloads now. Kept pages reload anyway when they are shown again.
+    func libraryChanged() {
+        if currentActive { current?.libraryChanged() }
+    }
+
     func overlayChanged(_ open: Bool) {
         overlay = open
         if open { Hover.endAll() }

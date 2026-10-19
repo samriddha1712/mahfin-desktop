@@ -14,6 +14,9 @@ final class HomeScreen: ScreenView {
     private let glow = AmbientGlow()
     private var order: [NSView] = []
     private var loaded = false
+    /// When the hero last got fresh picks. They are random now (`/api/hero`), so
+    /// coming back to the page keeps them for a while instead of reshuffling.
+    private var heroAt: Date?
 
     private static let cardFields = "PrimaryImageAspectRatio,MediaSourceCount,ProviderIds"
     private static let heroFields = "Overview,Genres,PrimaryImageAspectRatio,MediaSourceCount,ProviderIds"
@@ -108,6 +111,12 @@ final class HomeScreen: ScreenView {
 
     override func deactivate() { hero.setActive(false) }
 
+    /// Titles arrived or left: everything again, the hero's picks included.
+    override func libraryChanged() {
+        heroAt = nil
+        if loaded { load() }
+    }
+
     // MARK: Loading
 
     /// New data: lay the page out again. The rows' reveals are checked in
@@ -127,11 +136,14 @@ final class HomeScreen: ScreenView {
         // The last picks at once, then fresh ones (retried: a hero left empty
         // by one failed request at launch stayed empty for the visit).
         if hero.items.isEmpty, let kept = ctx.api.kept([JFItem].self, as: "hero") { hero.set(kept) }
-        Task { [weak self] in
-            for attempt in 0..<3 {
-                guard let self else { return }
-                if await self.loadHero() { return }
-                try? await Task.sleep(nanoseconds: UInt64(3 + attempt * 5) * 1_000_000_000)
+        // Fresh picks at most every five minutes, as the web's hero query.
+        if heroAt.map({ Date().timeIntervalSince($0) > 300 }) ?? true {
+            Task { [weak self] in
+                for attempt in 0..<3 {
+                    guard let self else { return }
+                    if await self.loadHero() { return }
+                    try? await Task.sleep(nanoseconds: UInt64(3 + attempt * 5) * 1_000_000_000)
+                }
             }
         }
 
@@ -290,9 +302,18 @@ final class HomeScreen: ScreenView {
         rowsChanged()
     }
 
-    /// Seven titles, newest first, alternating films and shows (`heroQuery`).
+    /// Seven titles from this year at random, films and shows in turn, as the
+    /// web app chooses them (`/api/hero`) — so a change to the rule is a web
+    /// deploy, not a Mac release. Below it, the old rule (newest first) for a
+    /// server too old to answer.
     @discardableResult
     private func loadHero() async -> Bool {
+        if let r = try? await ctx.api.fetch(JFItems.self, .mahfin, "/api/hero"), !r.Items.isEmpty {
+            ctx.api.keep(r.Items, as: "hero")
+            hero.set(r.Items)
+            heroAt = Date()
+            return true
+        }
         let api = ctx.api
         let uid = api.session.userId
         let now = ISO8601DateFormatter().string(from: Date())
@@ -335,6 +356,7 @@ final class HomeScreen: ScreenView {
         guard !picks.isEmpty else { return false }
         ctx.api.keep(picks, as: "hero")
         hero.set(picks)
+        heroAt = Date()
         return true
     }
 }

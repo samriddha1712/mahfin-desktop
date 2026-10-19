@@ -21,6 +21,7 @@ final class WebShell: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMess
     /// Native pages (Sources/Native): what the page reports, and its answers.
     var onNativeRoute: (([String: Any]) -> Void)?
     var onNativeOverlay: ((Bool) -> Void)?
+    var onNativeLibraryChanged: (() -> Void)?
 
     static let startURL = URL(string: "https://mahfin.online/")!
 
@@ -201,6 +202,7 @@ final class WebShell: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMess
         case ("window", "setFullscreen"): setFullscreen(bool(0))
         case ("native", "route"): if let d = a.first as? [String: Any] { onNativeRoute?(d) }
         case ("native", "overlay"): onNativeOverlay?(bool(0))
+        case ("native", "libraryChanged"): onNativeLibraryChanged?()
         default:
             NSLog("bridge: no %@.%@", object, method)
         }
