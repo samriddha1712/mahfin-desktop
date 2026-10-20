@@ -309,7 +309,15 @@ final class RowView: FlippedView {
     /// Asks the strip to create or recycle cells for what is now on screen.
     func refreshVisibility() { strip.refresh() }
 
-    var height: CGFloat { RowView.headerHeight + strip.cellHeight + 8 }
+    var height: CGFloat { RowView.headerHeight + numeralRoom + strip.cellHeight + 8 }
+
+    /// A ranked row's numerals rise a third of their height above the
+    /// posters (DiscoverCell.rankOutline); this is the extra room for them,
+    /// as the web's ranked `Row` takes `pt-8` instead of `pt-4`.
+    private var numeralRoom: CGFloat {
+        if case .entries(ranked: true) = kind { return 16 }
+        return 0
+    }
 
     override func layout() {
         super.layout()
@@ -330,11 +338,12 @@ final class RowView: FlippedView {
         heading.frame = NSRect(x: inset + 15, y: 20 - size.height / 2, width: min(size.width, right - inset - 15), height: size.height)
         // The strip reaches above and below its cards (see CardStrip.padTop),
         // so a hovered card and its shadow are never clipped. The cards stay put.
+        strip.padTop = Self.padTop + numeralRoom
         strip.frame = NSRect(x: 0, y: RowView.headerHeight - Self.padTop, width: bounds.width,
-                             height: strip.cellHeight + Self.padTop + Self.padBottom)
+                             height: strip.cellHeight + strip.padTop + Self.padBottom)
         // Arrows: 40 pt, 8 pt in from the edges, centred on the cards'
         // pictures — not on picture and caption, which put them 23 pt low.
-        let mid = RowView.headerHeight + artHeight / 2 - 20
+        let mid = RowView.headerHeight + numeralRoom + artHeight / 2 - 20
         prev.frame = NSRect(x: 8, y: mid, width: 40, height: 40)
         next.frame = NSRect(x: bounds.width - 48, y: mid, width: 40, height: 40)
         updateArrows(animated: false)
@@ -573,6 +582,7 @@ protocol RowStrip: AnyObject {
     func reloadVisible()
     func page(_ direction: Int)
     var cellHeight: CGFloat { get }
+    var padTop: CGFloat { get set }
     /// Whether there is more to the left and to the right (8 pt of slack).
     var scrollable: (Bool, Bool) { get }
     var visibleCells: [NSView] { get }

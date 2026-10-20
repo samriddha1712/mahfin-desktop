@@ -381,17 +381,18 @@ final class WideCell: CardCell {
 
 // MARK: - Discover (a title from TMDB, maybe not in the library)
 
-/// DiscoverCard.tsx: a poster with its MOVIE/SHOW chip, an optional rank
-/// numeral over a top scrim, and an always-visible foot bar with the WatchList
+/// DiscoverCard.tsx: a poster with its MOVIE/SHOW chip, an optional outlined
+/// rank numeral rising over its top edge, and an always-visible foot bar with the WatchList
 /// bookmark (pop, ring and "Added to WatchList") and the Request pill.
 final class DiscoverCell: CardCell {
     static var size: NSSize { PosterCell.size }
     private let chip = CATextLayer()
     private let chipBG = CALayer()
-    private let rankScrim = ShadeLayer()
-    private let rank = CATextLayer()
+    /// `RankNumeral`: two digits in outline, a dark stroke under a light one.
+    private let rankUnder = CAShapeLayer()
+    private let rank = CAShapeLayer()
     private let rankTricolour = CAGradientLayer()
-    private let rankMask = CATextLayer()
+    private let rankMask = CAShapeLayer()
     private let footer = ShadeLayer()
     let save = PillButton("", style: .tinted(Theme.palette.void.withAlphaComponent(0.7), Theme.palette.void.withAlphaComponent(0.9), Theme.palette.ink.withAlphaComponent(0.85)), height: 26)
     let request = PillButton("Request", style: .tinted(NSColor.white.withAlphaComponent(0.25), NSColor.white.withAlphaComponent(0.4), Theme.palette.ink), height: 22, fontSize: 10.5)
@@ -413,28 +414,20 @@ final class DiscoverCell: CardCell {
         chip.alignmentMode = .center
         chip.contentsScale = 2
         chipBG.addSublayer(chip)
-        rankScrim.set([p.void.withAlphaComponent(0.7), .clear])
-        for l in [rank, rankMask] {
-            l.font = Theme.display(72, .heavy)
-            l.fontSize = 72
-            l.contentsScale = 2
-        }
-        rank.foregroundColor = p.ink.cgColor
-        rank.shadowColor = NSColor.black.cgColor
-        rank.shadowOpacity = 0.7
-        rank.shadowRadius = 7
-        rank.shadowOffset = CGSize(width: 0, height: -2)
-        rankMask.foregroundColor = NSColor.black.cgColor
+        for l in [rankUnder, rank, rankMask] { l.lineJoin = .round }
+        rankUnder.fillColor = nil
+        rankUnder.strokeColor = NSColor.black.withAlphaComponent(0.4).cgColor
+        rank.fillColor = NSColor.white.withAlphaComponent(0.04).cgColor
+        rank.strokeColor = NSColor.white.withAlphaComponent(0.94).cgColor
+        rankMask.fillColor = nil
+        rankMask.strokeColor = NSColor.black.cgColor
         // The Indian OTTs row's saffron, white and green, top to foot.
         rankTricolour.colors = [Theme.rgb(0xFF9933).cgColor, NSColor.white.cgColor, Theme.rgb(0x21A038).cgColor]
         rankTricolour.mask = rankMask
-        rankTricolour.shadowColor = NSColor.black.cgColor
-        rankTricolour.shadowOpacity = 0.75
-        rankTricolour.shadowRadius = 5
         footer.set([.clear, p.void.withAlphaComponent(0.45), p.void.withAlphaComponent(0.85)])
         // Under the sheen and the ring, over the picture.
         let below = tile.sublayers?.firstIndex(where: { $0 === veil }) ?? 3
-        for (i, l) in [footer, rankScrim, chipBG, rank, rankTricolour].enumerated() { tile.insertSublayer(l, at: UInt32(below + 1 + i)) }
+        for (i, l) in [footer, chipBG, rankUnder, rank, rankTricolour].enumerated() { tile.insertSublayer(l, at: UInt32(below + 1 + i)) }
         save.icon = .bookmark
         save.action = { [weak self] in self?.pressedSave() }
         request.action = { [weak self] in self?.onRequest?() }
@@ -463,18 +456,27 @@ final class DiscoverCell: CardCell {
         chipBG.frame = CGRect(x: bounds.width - cw - 6, y: 6, width: cw, height: 17)
         chip.frame = CGRect(x: 0, y: 2.5, width: cw, height: 13)
         let ranked = number != nil
-        rankScrim.isHidden = !ranked
-        rankScrim.frame = CGRect(x: 0, y: 0, width: bounds.width, height: tileHeight / 3)
+        rankUnder.isHidden = !ranked
         rank.isHidden = !ranked || tricolour
         rankTricolour.isHidden = !ranked || !tricolour
         if let number {
-            let text = NSAttributedString(string: "\(number)", attributes: [.font: Theme.display(72, .heavy), .kern: -3.6])
-            rank.string = text
-            rankMask.string = text
-            let f = CGRect(x: 6, y: -6, width: 130, height: 90)
-            rank.frame = f
+            // The web's SVG, in card widths: a 100 × 64 box 58% of the card
+            // wide, 3% in, lifted a third of its height; the glyphs 84 units
+            // tall on a baseline at 62, strokes 4.5 and 1.6 units.
+            let w = bounds.width, unit = 0.0058 * w, box = 64 * unit
+            let path = Self.outline(String(format: "%02d", number), size: 84 * unit, kern: -4 * unit)
+            var place = CGAffineTransform(translationX: 0.03 * w + unit, y: -box / 3 + 62 * unit)
+            let glyphs = path.copy(using: &place) ?? path
+            for l in [rankUnder, rank] { l.frame = CGRect(x: 0, y: 0, width: w, height: tileHeight); l.path = glyphs }
+            rankUnder.lineWidth = 4.5 * unit
+            rank.lineWidth = 1.6 * unit
+            // The gradient spans the glyphs, so it runs saffron to green over them.
+            let f = glyphs.boundingBoxOfPath.insetBy(dx: -unit, dy: -unit)
             rankTricolour.frame = f
+            var back = CGAffineTransform(translationX: -f.minX, y: -f.minY)
             rankMask.frame = rankTricolour.bounds
+            rankMask.path = glyphs.copy(using: &back)
+            rankMask.lineWidth = 1.6 * unit
         }
         footer.frame = CGRect(x: 0, y: tileHeight - 56, width: bounds.width, height: 56)
         CATransaction.commit()
@@ -494,6 +496,29 @@ final class DiscoverCell: CardCell {
             request.isEnabled = true
         }
         needsLayout = true
+    }
+
+    /// `text` as one path of glyph outlines, baseline at y = 0 and drawn
+    /// downward-positive, as the flipped tile is.
+    static func outline(_ text: String, size: CGFloat, kern: CGFloat) -> CGPath {
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [
+            .font: Theme.display(size, .bold), .kern: kern,
+        ]))
+        let out = CGMutablePath()
+        for run in CTLineGetGlyphRuns(line) as? [CTRun] ?? [] {
+            let n = CTRunGetGlyphCount(run)
+            var glyphs = [CGGlyph](repeating: 0, count: n)
+            var at = [CGPoint](repeating: .zero, count: n)
+            CTRunGetGlyphs(run, CFRange(location: 0, length: n), &glyphs)
+            CTRunGetPositions(run, CFRange(location: 0, length: n), &at)
+            let attrs = CTRunGetAttributes(run) as NSDictionary
+            guard let font = attrs[kCTFontAttributeName as String] else { continue }
+            for i in 0..<n {
+                guard let g = CTFontCreatePathForGlyph(font as! CTFont, glyphs[i], nil) else { continue }
+                out.addPath(g, transform: CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: at[i].x, ty: 0))
+            }
+        }
+        return out
     }
 
     /// For dev builds' checks.

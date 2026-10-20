@@ -539,7 +539,8 @@ final class CardStrip<Cell: NSView>: FlippedView {
     /// Room above and below the cards inside the strip's clip: a hovered card
     /// rises 7 pt and grows 3.5%, and its shadow falls 20 pt below it. Without
     /// it the clip cut the top off every lifted poster.
-    static var padTop: CGFloat { 16 }
+    /// More above in a ranked row, whose numerals rise over the posters' top edge.
+    var padTop: CGFloat = 16 { didSet { if padTop != oldValue { relayout() } } }
     static var padBottom: CGFloat { 28 }
     private var live: [Int: Cell] = [:]
     private var pool: [Cell] = []
@@ -613,7 +614,7 @@ final class CardStrip<Cell: NSView>: FlippedView {
     }
 
     func frame(for index: Int) -> NSRect {
-        NSRect(x: inset + CGFloat(index) * (cellSize.width + spacing), y: Self.padTop, width: cellSize.width, height: cellSize.height)
+        NSRect(x: inset + CGFloat(index) * (cellSize.width + spacing), y: padTop, width: cellSize.width, height: cellSize.height)
     }
 
     /// Creates the cells in view (and a cell either side), recycles the rest.
