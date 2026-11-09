@@ -7,7 +7,7 @@
 //   window.jmpInfo        version, deviceName, graphics.tier,
 //                         settings.main.fullscreen (live, write-through),
 //                         settingsUpdate (callbacks: (section, data))
-//   window.apiPromise     resolves to { player, system, window }
+//   window.apiPromise     resolves to { player, system, window, native, airplay }
 //   window.initCompleted  resolves once the above are ready
 //
 // Calls go to Swift over WKScriptMessageHandler ("mahfin"); signals come back
@@ -57,6 +57,8 @@
      "bufferedRangesUpdated", "playbackRateChanged", "stopped", "canceled"],
   );
   const system = makeObject("system", ["openExternalUrl"], []);
+  // AirPlay (AirPlayCaster.swift): the film handed to an AVPlayer on the TV.
+  const airplay = makeObject("airplay", ["start", "play", "pause", "seekTo", "stop"], ["state", "progress"]);
   // Native pages (Sources/Native): the page reports its route and open
   // dialogs, and that titles arrived or left (it hears Jellyfin's socket);
   // the app answers through window.__mahfinNav.
@@ -111,7 +113,7 @@
     native: { screens: 2 },
   };
 
-  const api = Object.freeze({ player, system, window: win, native });
+  const api = Object.freeze({ player, system, window: win, native, airplay });
   window.api = api;
   window.apiPromise = Promise.resolve(api);
   window.initCompleted = Promise.resolve();

@@ -23,7 +23,7 @@ swiftc -O -whole-module-optimization \
   -module-name Mahfin -parse-as-library -Xcc -DGL_SILENCE_DEPRECATION \
   -import-objc-header Sources/Bridging.h \
   -I "$BREW/include" -L "$BREW/lib" -lmpv \
-  -framework AppKit -framework WebKit -framework OpenGL -framework QuartzCore \
+  -framework AppKit -framework WebKit -framework OpenGL -framework QuartzCore -framework AVKit \
   -framework AVFoundation -framework CoreMedia -framework VideoToolbox -framework Network \
   -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
   Sources/*.swift Sources/Native/*.swift \

@@ -19,7 +19,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 SRC=(${(f)"$(ls Sources/*.swift | grep -v -E 'MpvPlayer|VideoLayer')"})
 xcrun swiftc -O -parse-as-library -module-name Mahfin -Xcc -DGL_SILENCE_DEPRECATION \
-  -framework AppKit -framework WebKit -framework QuartzCore \
+  -framework AppKit -framework WebKit -framework QuartzCore -framework AVKit \
   -framework AVFoundation -framework CoreMedia -framework VideoToolbox -framework Network \
   $SRC Sources/Native/*.swift dev/DevStubs.swift dev/DevAutomation.swift \
   -o "$APP/Contents/MacOS/Mahfin"

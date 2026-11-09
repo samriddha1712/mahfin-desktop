@@ -16,6 +16,8 @@ import WebKit
 final class WebShell: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     let webView: WKWebView
     private let player: MpvPlayer
+    /// AirPlay is a hand-over to an AVPlayer: mpv's picture cannot be sent.
+    private var airplay: AirPlayCaster!
     private weak var window: NSWindow?
     private var cursorHidden = false
     /// Native pages (Sources/Native): what the page reports, and its answers.
@@ -74,6 +76,8 @@ final class WebShell: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMess
         webView.allowsBackForwardNavigationGestures = false
 
         player.onSignal = { [weak self] name, args in self?.emit("player", name, args) }
+        airplay = AirPlayCaster(host: webView)
+        airplay.onSignal = { [weak self] name, args in self?.emit("airplay", name, args) }
     }
 
     func start() {
@@ -123,7 +127,8 @@ final class WebShell: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMess
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         // Every page load stops playback: the player page's own `pagehide` stop
-        // can be lost with the document (the Qt shell did the same).
+        // can be lost with the document (the Qt shell did the same). A film on
+        // the television is left playing; only its menu, if open, goes.
         player.stop()
         setCursorVisible(true)
     }
@@ -197,6 +202,13 @@ final class WebShell: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMess
         case ("player", "setSubtitleStream"): player.setSubtitleStream(any(0))
         case ("player", "userCommand"): player.userCommand(str(0))
         case ("player", "setVideoRectangle"): break   // always the whole window
+        case ("airplay", "start"):
+            airplay.start(url: str(0), startMs: num(1), title: str(2),
+                          rect: (a.count > 3 ? a[3] as? [String: Any] : nil) ?? [:])
+        case ("airplay", "play"): airplay.play()
+        case ("airplay", "pause"): airplay.pause()
+        case ("airplay", "seekTo"): airplay.seekTo(ms: num(0))
+        case ("airplay", "stop"): airplay.stop()
         case ("system", "openExternalUrl"): WebShell.openExternally(URL(string: str(0)))
         case ("window", "setCursorVisibility"): setCursorVisible(bool(0))
         case ("window", "setFullscreen"): setFullscreen(bool(0))
