@@ -590,7 +590,14 @@ protocol RowStrip: AnyObject {
 }
 
 extension CardStrip: RowStrip {
-    func setCount(_ n: Int) { count = n }
+    /// New contents: the cards already on screen are drawn again too. `refresh`
+    /// only fills slots that have no card, so a fresh list of the same length
+    /// (Latest is always 32) left the kept copy's titles on screen until the
+    /// app was relaunched — new arrivals never appeared on a page already open.
+    func setCount(_ n: Int) {
+        count = n
+        reloadVisible()
+    }
     func page(_ direction: Int) { scrollBy(pages: direction) }
     var cellHeight: CGFloat { cellSize.height }
 }
