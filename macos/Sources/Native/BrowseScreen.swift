@@ -17,7 +17,8 @@ final class BrowseScreen: ScreenView {
         "top-rated-films": ("top-rated", "Highest rated films"),
         "top-rated-shows": ("top-rated-tv", "Highest rated shows"),
         "on-the-way": ("coming-soon", "Soon on Mahfin"),
-        "my-requests": ("arrived", "Request Landed"),
+        "my-requests": ("arrived", "My Request landed"),
+        "requested": ("requested", "My Requests"),
         "indian-otts": ("indian-ott", "Indian OTTs"),
     ]
 

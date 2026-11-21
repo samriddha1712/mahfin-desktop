@@ -26,11 +26,13 @@ final class HomeScreen: ScreenView {
     private lazy var nextUp = RowView(title: "Next up", kind: .wide, ctx: ctx)
     private lazy var editors = RowView(title: "Editor's pick", kind: .entries(ranked: false), ctx: ctx)
     private lazy var talk = RowView(title: "Talk of the town", kind: .entries(ranked: false), ctx: ctx)
-    private lazy var landed = RowView(title: "Request Landed", kind: .entries(ranked: false), seeAll: "/discover/browse/my-requests", ctx: ctx)
+    private lazy var landed = RowView(title: "My Request landed", kind: .entries(ranked: false), seeAll: "/discover/browse/my-requests", ctx: ctx)
+    private lazy var requested = RowView(title: "My Requests", kind: .entries(ranked: false), seeAll: "/discover/browse/requested", ctx: ctx)
     private lazy var soon = RowView(title: "Soon on Mahfin", kind: .entries(ranked: false), seeAll: "/discover/browse/on-the-way", ctx: ctx)
     private lazy var leaving = RowView(title: "Leaving Mahfin", kind: .posters, ctx: ctx)
     private lazy var trending = RowView(title: "Trending Movies and Shows", kind: .entries(ranked: true), seeAll: "/discover/browse/trending", ctx: ctx)
-    private lazy var indian = RowView(title: "Indian OTTs", kind: .entries(ranked: true), seeAll: "/discover/browse/indian-otts", ctx: ctx)
+    // Newest releases first, not a chart, so no numerals (as the web, 2026-11-21).
+    private lazy var indian = RowView(title: "Indian OTTs", kind: .entries(ranked: false), seeAll: "/discover/browse/indian-otts", ctx: ctx)
     private lazy var popularMovies = RowView(title: "Popular Movies", kind: .entries(ranked: false), seeAll: "/discover/browse/popular-movies", ctx: ctx)
     private lazy var popularShows = RowView(title: "Popular Shows", kind: .entries(ranked: false), seeAll: "/discover/browse/popular-shows", ctx: ctx)
     private var latest: [RowView] = []
@@ -54,7 +56,6 @@ final class HomeScreen: ScreenView {
             mood = MoodStrip(ctx: ctx)
             super.init(route: .home, ctx: ctx)
         }
-        indian.tricolour = true
         // Under the scroll view, fixed to the window, as the web's fixed layer.
         layer?.insertSublayer(glow, at: 0)
         hero.onTint = { [weak self] c in self?.glow.tint(c) }
@@ -68,7 +69,7 @@ final class HomeScreen: ScreenView {
         // Under the board (IOS), Continue watching is beside the deck instead
         // (BoardTop), so the row would say the same thing twice.
         let resumeRow: [NSView] = ctx.shell == "board" ? [] : [resume]
-        let before: [NSView] = resumeRow + [nextUp, editors, talk, landed, soon, leaving, mood, trending, indian, popularMovies, popularShows]
+        let before: [NSView] = resumeRow + [nextUp, landed, requested, talk, editors, soon, leaving, mood, trending, indian, popularMovies, popularShows]
         let after: [NSView] = [because0, cinemas, otts, because1, topRated, myList, ottRow]
         order = before + latest + after
         for v in order where v.superview == nil {
@@ -176,6 +177,7 @@ final class HomeScreen: ScreenView {
             }
         }
         feed("arrived", into: landed)
+        feed("requested", into: requested)
         feed("coming-soon", into: soon)
         feed("trending", into: trending)
         feed("indian-ott", into: indian)
