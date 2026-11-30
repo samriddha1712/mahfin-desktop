@@ -35,6 +35,12 @@ final class HomeScreen: ScreenView {
     private lazy var indian = RowView(title: "Indian OTTs", kind: .entries(ranked: false), seeAll: "/discover/browse/indian-otts", ctx: ctx)
     private lazy var popularMovies = RowView(title: "Popular Movies", kind: .entries(ranked: false), seeAll: "/discover/browse/popular-movies", ctx: ctx)
     private lazy var popularShows = RowView(title: "Popular Shows", kind: .entries(ranked: false), seeAll: "/discover/browse/popular-shows", ctx: ctx)
+    // One row worldwide, the next Indian (as the web, 2026-12-01).
+    private lazy var popularMoviesIn = RowView(title: "Popular Indian Movies", kind: .entries(ranked: false), seeAll: "/discover/browse/popular-indian-movies", ctx: ctx)
+    private lazy var popularShowsIn = RowView(title: "Popular Indian Shows", kind: .entries(ranked: false), seeAll: "/discover/browse/popular-indian-shows", ctx: ctx)
+    private lazy var cinemasIn = RowView(title: "Indian films coming soon", kind: .entries(ranked: false), seeAll: "/discover/browse/indian-films-coming-soon", ctx: ctx)
+    private lazy var ottsIn = RowView(title: "Indian shows coming soon", kind: .entries(ranked: false), seeAll: "/discover/browse/indian-shows-coming-soon", ctx: ctx)
+    private lazy var topRatedIn = RowView(title: "Highest rated Indian films", kind: .entries(ranked: false), seeAll: "/discover/browse/top-rated-indian-films", ctx: ctx)
     private var latest: [RowView] = []
     private lazy var because0 = RowView(title: "Because you watched", kind: .entries(ranked: false), ctx: ctx)
     private lazy var cinemas = RowView(title: "In cinemas soon", kind: .entries(ranked: false), seeAll: "/discover/browse/in-cinemas-soon", ctx: ctx)
@@ -69,8 +75,8 @@ final class HomeScreen: ScreenView {
         // Under the board (IOS), Continue watching is beside the deck instead
         // (BoardTop), so the row would say the same thing twice.
         let resumeRow: [NSView] = ctx.shell == "board" ? [] : [resume]
-        let before: [NSView] = resumeRow + [nextUp, landed, requested, talk, editors, soon, leaving, mood, trending, indian, popularMovies, popularShows]
-        let after: [NSView] = [because0, cinemas, otts, because1, topRated, myList, ottRow]
+        let before: [NSView] = resumeRow + [nextUp, landed, requested, talk, editors, soon, leaving, mood, trending, indian, popularMovies, popularMoviesIn, popularShows, popularShowsIn]
+        let after: [NSView] = [because0, cinemas, cinemasIn, otts, ottsIn, because1, topRated, topRatedIn, myList, ottRow]
         order = before + latest + after
         for v in order where v.superview == nil {
             v.isHidden = true
@@ -182,10 +188,15 @@ final class HomeScreen: ScreenView {
         feed("trending", into: trending)
         feed("indian-ott", into: indian)
         feed("movies", into: popularMovies)
+        feed("movies-in", into: popularMoviesIn)
         feed("tv", into: popularShows)
+        feed("tv-in", into: popularShowsIn)
         feed("upcoming", into: cinemas)
+        feed("upcoming-in", into: cinemasIn)
         feed("upcoming-tv", into: otts)
+        feed("upcoming-tv-in", into: ottsIn)
         feed("top-rated", into: topRated)
+        feed("top-rated-in", into: topRatedIn)
 
         Task { [weak self] in
             await api.load(LeavingList.self, .mahfin, "/api/leaving") { list in

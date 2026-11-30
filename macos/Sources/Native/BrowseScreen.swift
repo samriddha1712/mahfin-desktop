@@ -20,6 +20,13 @@ final class BrowseScreen: ScreenView {
         "my-requests": ("arrived", "My Request landed"),
         "requested": ("requested", "My Requests"),
         "indian-otts": ("indian-ott", "Indian OTTs"),
+        "popular-indian-movies": ("movies-in", "Popular Indian Movies"),
+        "popular-indian-shows": ("tv-in", "Popular Indian Shows"),
+        "indian-films-coming-soon": ("upcoming-in", "Indian films coming soon"),
+        "indian-shows-coming-soon": ("upcoming-tv-in", "Indian shows coming soon"),
+        "top-rated-indian-films": ("top-rated-in", "Highest rated Indian films"),
+        "top-rated-indian-shows": ("top-rated-tv-in", "Highest rated Indian shows"),
+        "trending-in-india": ("trending-in", "Trending in India"),
     ]
 
     private let feed: String
