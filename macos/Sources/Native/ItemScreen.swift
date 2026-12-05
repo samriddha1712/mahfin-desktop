@@ -242,8 +242,8 @@ final class ItemScreen: ScreenView {
         logo.layer.isHidden = logoURL == nil
         titleLabel.isHidden = logoURL != nil
         titleLabel.stringValue = item.Name ?? ""
-        if let r = item.CommunityRating, r > 0 {
-            ticket.stringValue = "★ " + String(format: "%.1f", r)
+        if let r = item.imdbRating {
+            ticket.stringValue = imdbText(r)
             ticket.isHidden = false
         } else { ticket.isHidden = true }
         var meta: [String] = []

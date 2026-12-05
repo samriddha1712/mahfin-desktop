@@ -733,7 +733,7 @@ enum CardText {
             return parts.joined(separator: "   ")
         }
         var parts: [String] = []
-        if let r = item.CommunityRating, r > 0 { parts.append("☆ " + String(format: "%.1f", r)) }
+        if let r = item.imdbRating { parts.append(imdbText(r)) }
         if let y = item.ProductionYear { parts.append(String(y)) }
         if let r = item.runtimeText { parts.append(r) }
         return parts.joined(separator: "   ")
@@ -741,7 +741,7 @@ enum CardText {
 
     static func discoverMeta(_ item: DiscoverItem) -> String {
         var parts: [String] = []
-        if let v = item.voteAverage, v > 0 { parts.append("☆ " + String(format: "%.1f", v)) }
+        if let v = item.imdbRating { parts.append(imdbText(v)) }
         if let y = item.year, !y.isEmpty { parts.append(y) }
         if let g = item.genre, !g.isEmpty { parts.append(g) }
         return parts.joined(separator: "   ")

@@ -73,6 +73,18 @@ struct JFItem: Codable, Hashable, Identifiable {
         (ProviderIds?["Tmdb"] ?? ProviderIds?["tmdb"]).flatMap(Int.init)
     }
 
+    /// IMDb's score, the only one Mahfin shows (owner, 2026-12-01). The server
+    /// writes IMDb's rating into Jellyfin's CommunityRating every hour for
+    /// films and shows, and clears it where IMDb has none. Episodes keep
+    /// TMDB's own score, so they show none, as on the web (`ratingLabel`).
+    /// A list fetched without ProviderIds cannot check for the IMDb id, so it
+    /// trusts the server's sync.
+    var imdbRating: Double? {
+        guard !isEpisode, let r = CommunityRating, r > 0 else { return nil }
+        if let ids = ProviderIds, (ids["Imdb"] ?? ids["imdb"] ?? "").isEmpty { return nil }
+        return r
+    }
+
     /// "1h 52m", "45m"; nil without a runtime.
     var runtimeText: String? {
         guard let t = RunTimeTicks, t > 0 else { return nil }
@@ -104,9 +116,18 @@ struct DiscoverItem: Codable, Hashable {
     var voteAverage: Double?
     var year: String?
     var releaseDate: String?
+    /// "imdb" when `voteAverage` is IMDb's. Anything else is not shown.
+    var ratingSource: String? = nil
 
     var key: String { "\(mediaType):\(tmdbId)" }
+    var imdbRating: Double? {
+        guard ratingSource == "imdb", let v = voteAverage, v > 0 else { return nil }
+        return v
+    }
 }
+
+/// "IMDb 7.4", the way every rating is labelled.
+func imdbText(_ rating: Double) -> String { "IMDb " + String(format: "%.1f", rating) }
 
 struct DiscoverPage: Codable {
     var items: [DiscoverItem]
@@ -130,11 +151,13 @@ struct BecauseItem: Codable {
     var status: Int?
     var voteAverage: Double?
     var year: String?
+    var ratingSource: String?
     var library: JFItem?
 
     var discover: DiscoverItem {
         DiscoverItem(tmdbId: tmdbId, mediaType: mediaType, title: title, posterUrl: posterUrl, genre: genre,
-                     status: status, voteAverage: voteAverage, year: year, releaseDate: nil)
+                     status: status, voteAverage: voteAverage, year: year, releaseDate: nil,
+                     ratingSource: ratingSource)
     }
 }
 

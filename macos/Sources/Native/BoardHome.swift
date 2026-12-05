@@ -505,7 +505,7 @@ final class DeckCard: FlippedView {
             item.OfficialRating ?? "",
         ].filter { !$0.isEmpty }
         for p in pills { chips.append(chip(p, accent: false)) }
-        if let r = item.CommunityRating, r > 0 { chips.append(chip("★ " + String(format: "%.1f", r), accent: true)) }
+        if let r = item.imdbRating { chips.append(chip(imdbText(r), accent: true)) }
         chips.forEach { face.addSubview($0) }
         let logoURL = ctx.art.logo(item, width: 720)
         logo.layer.contentsGravity = .resizeAspect
