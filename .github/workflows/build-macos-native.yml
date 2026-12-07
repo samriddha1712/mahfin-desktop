@@ -82,8 +82,17 @@ jobs:
       # The same window the Qt build's dmg opened with: the branded background,
       # Mahfin on the left, the Applications shortcut on the right, and the
       # first-launch note (an ad-hoc signed app is refused once by Gatekeeper).
+      #
+      # Finder shows hidden files while the window is laid out. create-dmg
+      # moves "every item" off to the right of the window before placing the
+      # two icons, but an item Finder isn't showing is not an item, so
+      # .background kept no position and, on a Mac that shows hidden files
+      # (⌘⇧.), sat over the first-launch steps.
       - name: Disk image
         run: |
+          defaults write com.apple.finder AppleShowAllFiles -bool true
+          killall Finder || true
+          sleep 3
           create-dmg \
             --volname "Mahfin v${VERSION}" \
             --eula bundle/osx/first-launch.txt \
