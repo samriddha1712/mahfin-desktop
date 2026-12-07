@@ -1,4 +1,5 @@
 import Foundation
+import IOKit.pwr_mgt
 
 /*
  * libmpv, driven the way Mahfin's web player drives the shell's `api.player`.
@@ -32,7 +33,9 @@ final class MpvPlayer {
     var onVideoActive: ((Bool) -> Void)?
 
     private enum State { case idle, buffering, playing, paused }
-    private var state: State = .idle
+    /// Every change of state also decides whether the Mac may sleep: see `holdAwake`.
+    private var state: State = .idle { didSet { holdAwake(state == .playing || state == .buffering) } }
+    private var sleepAssertion: IOPMAssertionID = 0
     private var started = false        // first frame shown for the current file
     private var paused = false
     private var pausedForCache = false
@@ -119,7 +122,29 @@ final class MpvPlayer {
         return base.path
     }
 
+    /*
+     * Keeps the display (and so the Mac) awake while a film plays, the way
+     * QuickTime and IINA do. mpv's own `stop-screensaver` only works with its
+     * own window, which an embedded player does not have, so nothing held the
+     * display and it dimmed and slept mid-film (owner, 2026-12-08). Buffering
+     * counts as playing; paused, stopped and finished let go.
+     */
+    private func holdAwake(_ hold: Bool) {
+        if hold, sleepAssertion == 0 {
+            var id: IOPMAssertionID = 0
+            let ok = IOPMAssertionCreateWithName(
+                kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
+                IOPMAssertionLevel(kIOPMAssertionLevelOn),
+                "Mahfin is playing a video" as CFString, &id)
+            if ok == kIOReturnSuccess { sleepAssertion = id }
+        } else if !hold, sleepAssertion != 0 {
+            IOPMAssertionRelease(sleepAssertion)
+            sleepAssertion = 0
+        }
+    }
+
     func shutdown() {
+        holdAwake(false)
         guard let mpv = handle else { return }
         mpv_set_wakeup_callback(mpv, nil, nil)
         handle = nil
@@ -173,6 +198,7 @@ final class MpvPlayer {
     func stop() {
         command(["stop"])
         onVideoActive?(false)
+        holdAwake(false)
     }
 
     func setVolume(_ v: Double) { set("volume", String(max(0, min(100, v)))) }

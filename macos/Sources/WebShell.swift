@@ -20,6 +20,15 @@ final class WebShell: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMess
     private var airplay: AirPlayCaster!
     private weak var window: NSWindow?
     private var cursorHidden = false
+    private let content: WKUserContentController
+    private let bridgeSource: String
+    private let version: String
+    private let deviceName: String
+    /// The player page is showing: the title bar lies over the film and fades with its controls.
+    private var onPlayerPage = false
+    /// What the page last asked for: its controls (and so the title bar) hidden.
+    private var pageChromeHidden = false
+    private var titlebarWanted = true
     /// Native pages (Sources/Native): what the page reports, and its answers.
     var onNativeRoute: (([String: Any]) -> Void)?
     var onNativeOverlay: ((Bool) -> Void)?
@@ -50,21 +59,15 @@ final class WebShell: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMess
 
         let content = WKUserContentController()
         config.userContentController = content
+        self.content = content
+        self.version = version
+        deviceName = Host.current().localizedName ?? "Mac"
+        let bridgeURL = Bundle.main.url(forResource: "Bridge", withExtension: "js")
+        bridgeSource = bridgeURL.flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
         webView = WKWebView(frame: .zero, configuration: config)
         super.init()
 
-        let info: [String: Any] = [
-            "version": version,
-            "deviceName": Host.current().localizedName ?? "Mac",
-            "fullscreen": window.styleMask.contains(.fullScreen),
-        ]
-        let infoJSON = (try? JSONSerialization.data(withJSONObject: info)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
-        let bridgeURL = Bundle.main.url(forResource: "Bridge", withExtension: "js")
-        let bridge = bridgeURL.flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
-        content.addUserScript(WKUserScript(
-            source: "window.__mahfinInfo = \(infoJSON);\n\(bridge)",
-            injectionTime: .atDocumentStart,
-            forMainFrameOnly: true))
+        installBridgeScript()
         content.add(WeakHandler(self), name: "mahfin")
 
         webView.navigationDelegate = self
@@ -82,6 +85,30 @@ final class WebShell: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMess
 
     func start() {
         webView.load(URLRequest(url: WebShell.startURL))
+    }
+
+    /*
+     * The bridge, with what the window is like *now*.
+     *
+     * Its `fullscreen` was the window's state at launch, handed to every page
+     * after: the next episode is a page load, so a film watched fullscreen
+     * opened its next episode in a page that believed the window was not
+     * fullscreen. The button showed "enter", and Esc and the button did nothing
+     * the first time. Rebuilt whenever the window changes, so the next document
+     * starts with the truth.
+     */
+    private func installBridgeScript() {
+        let info: [String: Any] = [
+            "version": version,
+            "deviceName": deviceName,
+            "fullscreen": window?.styleMask.contains(.fullScreen) ?? false,
+        ]
+        let infoJSON = (try? JSONSerialization.data(withJSONObject: info)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+        content.removeAllUserScripts()
+        content.addUserScript(WKUserScript(
+            source: "window.__mahfinInfo = \(infoJSON);\n\(bridgeSource)",
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true))
     }
 
     // MARK: Trust
@@ -131,6 +158,17 @@ final class WebShell: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMess
         // the television is left playing; only its menu, if open, goes.
         player.stop()
         setCursorVisible(true)
+    }
+
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        let url = webView.url
+        onPlayerPage = WebShell.isTrusted(url) && (url?.path.hasPrefix("/play/") ?? false)
+        applyPlayerChrome()
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        // Again once the document is complete: at commit it may not have its root yet.
+        applyTitlebarInset()
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
@@ -246,6 +284,68 @@ final class WebShell: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMess
 
     func fullscreenChanged(_ on: Bool) {
         webView.evaluateJavaScript("window.__mahfinFullscreen && window.__mahfinFullscreen(\(on))")
+        installBridgeScript()
+        // Fullscreen hides the title bar itself (and shows it with the menu
+        // bar); back in a window, it follows the controls again.
+        setTitlebarShown(on || !pageChromeHidden)
+        applyTitlebarInset()
+    }
+
+    // MARK: Title bar over the film
+
+    /*
+     * On the player page the window's title bar lies over the film and fades
+     * with the controls, as QuickTime and IINA do, so a film in a window fills
+     * it like a fullscreen one (owner, 2026-12-08). Everywhere else the window
+     * is the ordinary one, because the web app's top bar sits under the title
+     * bar there. The page's top edge moves down by the bar's height through
+     * `--safe-t`, the variable every top-anchored part of the player already
+     * uses, so the Back button is never under the traffic lights.
+     */
+    private func applyPlayerChrome() {
+        guard let window else { return }
+        if onPlayerPage != window.styleMask.contains(.fullSizeContentView) {
+            if onPlayerPage { window.styleMask.insert(.fullSizeContentView) } else { window.styleMask.remove(.fullSizeContentView) }
+            window.titlebarAppearsTransparent = onPlayerPage
+            window.titleVisibility = onPlayerPage ? .hidden : .visible
+        }
+        if !onPlayerPage {
+            pageChromeHidden = false
+            setTitlebarShown(true)
+        }
+        applyTitlebarInset()
+    }
+
+    private func applyTitlebarInset() {
+        guard let window else { return }
+        let overlaid = onPlayerPage && !window.styleMask.contains(.fullScreen)
+        let inset = overlaid ? max(0, window.frame.height - window.contentLayoutRect.height) : 0
+        let js = inset > 0
+            ? "document.documentElement && document.documentElement.style.setProperty('--safe-t','\(Int(inset.rounded()))px')"
+            : "document.documentElement && document.documentElement.style.removeProperty('--safe-t')"
+        webView.evaluateJavaScript(js)
+    }
+
+    /// Faded, then hidden outright: a transparent close button would still take a click.
+    private func setTitlebarShown(_ shown: Bool) {
+        titlebarWanted = shown
+        guard let bar = window?.standardWindowButton(.closeButton)?.superview else { return }
+        if shown {
+            bar.isHidden = false
+            guard bar.alphaValue < 1 else { return }
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.2
+                bar.animator().alphaValue = 1
+            }
+        } else {
+            guard !bar.isHidden, bar.alphaValue > 0 else { return }
+            NSAnimationContext.runAnimationGroup({ ctx in
+                ctx.duration = 0.3
+                bar.animator().alphaValue = 0
+            }, completionHandler: { [weak self] in
+                if self?.titlebarWanted == false { bar.isHidden = true }
+            })
+        }
     }
 
     private func setFullscreen(_ on: Bool) {
@@ -255,6 +355,12 @@ final class WebShell: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMess
 
     /// Hidden only while this window is in front; a hide never outlives the page.
     func setCursorVisible(_ visible: Bool) {
+        // The page hides its pointer exactly when it hides its controls, so the
+        // title bar goes with them (in a window; fullscreen has its own).
+        pageChromeHidden = !visible
+        if onPlayerPage, let window, !window.styleMask.contains(.fullScreen) {
+            setTitlebarShown(visible)
+        }
         if visible {
             if cursorHidden { NSCursor.unhide(); cursorHidden = false }
         } else if !cursorHidden, window?.isKeyWindow == true {
