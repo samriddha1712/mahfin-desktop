@@ -21,9 +21,10 @@ permissions:
   contents: write
 
 jobs:
-  macos:
-    uses: ./.github/workflows/build-macos.yml
-
+  # No Mac build here. The Mac app is the native one, with its own tags
+  # (mac-v*, build-macos-native.yml); the Qt one this used to build was offered
+  # to nobody, and on 2026-12-29 it held up the Windows release when GitHub had
+  # no Apple silicon machine to run it on.
   windows:
     uses: ./.github/workflows/build-windows.yml
 
@@ -33,7 +34,6 @@ jobs:
   publish:
     name: Publish
     needs:
-      - macos
       - windows
       - appimage
     # Only a tag names a release. A manual run is for checking that every
@@ -58,9 +58,6 @@ jobs:
           body: |
             Download the one for your machine and open it.
 
-            - **macOS** — `Mahfin-*.dmg`. Apple has not notarised it, so
-              the first launch needs right-click → Open rather than a
-              double-click, once.
             - **Windows** — `Mahfin-*.exe` to install, or the `.zip` to
               run without installing.
             - **Linux** — `Mahfin-*.AppImage`. `chmod +x` it and run it.
