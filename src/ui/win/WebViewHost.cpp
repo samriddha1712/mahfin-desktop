@@ -408,8 +408,11 @@ void WebViewHost::installHandlers()
 
   /*
    * Notifications are granted, which is what the page's settings switch
-   * expects; the rest of the device permissions were refused under QtWebEngine
-   * and still are. Anything else is left to WebView2's own prompt.
+   * expects, and so is the microphone, for the voice call in a watch party:
+   * the page asks only when somebody joins one, and Windows has its own switch
+   * for desktop apps. It goes to Mahfin's own pages only. The rest of the device
+   * permissions were refused under QtWebEngine and still are. Anything else is
+   * left to WebView2's own prompt.
    */
   m_webView->add_PermissionRequested(Callback<ICoreWebView2PermissionRequestedEventHandler>(
       [](ICoreWebView2*, ICoreWebView2PermissionRequestedEventArgs* args) -> HRESULT {
@@ -420,8 +423,16 @@ void WebViewHost::installHandlers()
           case COREWEBVIEW2_PERMISSION_KIND_NOTIFICATIONS:
             args->put_State(COREWEBVIEW2_PERMISSION_STATE_ALLOW);
             break;
-          case COREWEBVIEW2_PERMISSION_KIND_CAMERA:
           case COREWEBVIEW2_PERMISSION_KIND_MICROPHONE:
+          {
+            LPWSTR uri = nullptr;
+            args->get_Uri(&uri);
+            args->put_State(TrustedOrigins::isTrusted(QUrl(fromCoTask(uri)))
+                              ? COREWEBVIEW2_PERMISSION_STATE_ALLOW
+                              : COREWEBVIEW2_PERMISSION_STATE_DENY);
+            break;
+          }
+          case COREWEBVIEW2_PERMISSION_KIND_CAMERA:
           case COREWEBVIEW2_PERMISSION_KIND_GEOLOCATION:
             args->put_State(COREWEBVIEW2_PERMISSION_STATE_DENY);
             break;

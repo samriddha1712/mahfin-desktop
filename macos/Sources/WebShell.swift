@@ -186,6 +186,24 @@ final class WebShell: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMess
         return nil
     }
 
+    /*
+     * The microphone, for a watch party's voice call.
+     *
+     * macOS asks the person itself, once, for the app; this only spares them
+     * WebKit's second question about a website, in an app with one website.
+     * The camera is refused: nothing in Mahfin uses it.
+     */
+    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+                 initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
+                 decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        var from = URLComponents()
+        from.scheme = origin.protocol
+        from.host = origin.host
+        if origin.port != 0 { from.port = origin.port }
+        let allowed = type == .microphone && frame.isMainFrame && WebShell.isTrusted(from.url)
+        decisionHandler(allowed ? .grant : .deny)
+    }
+
     private func showOffline(_ error: Error) {
         let ns = error as NSError
         if ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCancelled { return }

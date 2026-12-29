@@ -19,5 +19,8 @@
        network, and this is the sentence it shows. -->
   <key>NSLocalNetworkUsageDescription</key>
   <string>Mahfin streams straight from the home server when you are on the home network, so films do not use your internet data.</string>
+  <!-- Without this sentence every request for the microphone is refused. -->
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Mahfin uses the microphone for the voice call in a watch party, and only while you are on that call.</string>
 </dict>
 </plist>

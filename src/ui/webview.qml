@@ -266,10 +266,10 @@ Window
      * only have come from a button somebody pressed in that site's settings,
      * and there is no address bar to arrive anywhere else from.
      *
-     * Every other permission type is deliberately left alone rather than
-     * denied, so this cannot quietly change what a future one does -- an
+     * Every other permission type, the camera's included, is deliberately left
+     * alone rather than denied, so this cannot quietly change what a future one does -- an
      * unhandled request is refused by Qt, which is the behaviour that was here
-     * before and the safe default for a camera or a microphone.
+     * before and the safe default.
      */
     onPermissionRequested: function(permission)
     {
@@ -284,6 +284,16 @@ Window
       if (permission.permissionType === WebEnginePermission.PermissionType.Notifications)
       {
         console.log("Granting notification permission to", permission.origin)
+        permission.grant()
+      }
+      /*
+       * The voice call in a watch party: the page asks when somebody joins
+       * one. Linux only, because this engine's Mac build does not carry the
+       * sentence macOS requires, and Windows runs WebView2 (WebViewHost.cpp).
+       */
+      else if (permission.permissionType === WebEnginePermission.PermissionType.MediaAudioCapture &&
+               components.system.isLinux && components.system.isTrustedUrl(permission.origin.toString()))
+      {
         permission.grant()
       }
     }
