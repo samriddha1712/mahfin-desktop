@@ -52,9 +52,9 @@ final class VideoLayer: CAOpenGLLayer {
     // MARK: OpenGL setup
 
     override func copyCGLPixelFormat(forDisplayMask mask: UInt32) -> CGLPixelFormatObj {
-        let attrs: [CGLPixelFormatAttribute] = [
-            kCGLPFAOpenGLProfile, CGLPixelFormatAttribute(kCGLOGLPVersion_3_2_Core.rawValue),
+        var attrs: [CGLPixelFormatAttribute] = [
             kCGLPFAAccelerated,
+            kCGLPFAOpenGLProfile, CGLPixelFormatAttribute(kCGLOGLPVersion_3_2_Core.rawValue),
             kCGLPFADoubleBuffer,
             kCGLPFAAllowOfflineRenderers,
             kCGLPFAColorSize, CGLPixelFormatAttribute(24),
@@ -65,7 +65,15 @@ final class VideoLayer: CAOpenGLLayer {
         var format: CGLPixelFormatObj?
         var count: GLint = 0
         CGLChoosePixelFormat(attrs, &format, &count)
-        return format!
+        // No graphics chip to draw with (a virtual machine, such as the one the
+        // app is built and tried on): the system's software renderer, and only
+        // then. Slow pictures are better than an app that closes on opening.
+        if format == nil {
+            attrs.removeFirst()
+            CGLChoosePixelFormat(attrs, &format, &count)
+        }
+        if let format { return format }
+        return super.copyCGLPixelFormat(forDisplayMask: mask)
     }
 
     override func copyCGLContext(forPixelFormat pf: CGLPixelFormatObj) -> CGLContextObj {

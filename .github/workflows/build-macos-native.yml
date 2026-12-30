@@ -77,6 +77,7 @@ jobs:
           echo "$KIT_SHA  kit.dmg" | shasum -a 256 -c -
           # The image shows the first-launch note and wants a yes.
           (yes || true) | PAGER=cat hdiutil attach -nobrowse -readonly -mountpoint "$PWD/kit-mount" kit.dmg >/dev/null
+          cp -R kit-mount/Mahfin.app mpv-kit/
           cp -R kit-mount/Mahfin.app/Contents/Frameworks mpv-kit/
           cp kit-mount/Mahfin.app/Contents/Resources/cacert.pem mpv-kit/
           hdiutil detach "$PWD/kit-mount"
@@ -106,20 +107,35 @@ jobs:
           VERSION="$VERSION" macos/build.sh 2>&1 | tee build.log
 
       # A library that will not load stops the app before its first line. This
-      # is the only Intel machine the app meets before somebody's own.
+      # is the only Intel machine the app meets before somebody's own. If it
+      # closes, say how, and whether the released app closes here as well: that
+      # tells a broken build from a machine the app cannot run on.
       - name: The app starts and stays open
         run: |
-          macos/build/Mahfin.app/Contents/MacOS/Mahfin > start.log 2>&1 &
-          app=$!
-          sleep 12
-          if kill -0 "$app" 2>/dev/null; then
+          stays() {
+            "$1/Contents/MacOS/Mahfin" > start.log 2>&1 &
+            local app=$! code=0
+            sleep 12
+            if kill -0 "$app" 2>/dev/null; then kill "$app"; wait "$app" 2>/dev/null || true; return 0; fi
+            wait "$app" || code=$?
+            echo "::warning::$2 closed by itself, exit code $code"
+            head -15 start.log | while IFS= read -r line; do echo "::warning::${line//%/%25}"; done
+            return 1
+          }
+          if stays macos/build/Mahfin.app "this build"; then
             echo "::notice::the ${{ matrix.arch }} app was still running after 12 seconds"
-            kill "$app"
-          else
-            head -20 start.log | while IFS= read -r line; do echo "::error::${line//%/%25}"; done
-            echo "::error::the ${{ matrix.arch }} app closed by itself"
-            exit 1
+            exit 0
           fi
+          sleep 5
+          report=$(ls -t ~/Library/Logs/DiagnosticReports/Mahfin* 2>/dev/null | head -1)
+          if [ -n "$report" ]; then
+            grep -oE '"(symbol|type|signal|indicator)" *: *"[^"]*"' "$report" | head -25 | while IFS= read -r line; do echo "::warning::$line"; done
+          fi
+          if [ -d mpv-kit/Mahfin.app ]; then
+            stays mpv-kit/Mahfin.app "the released app" && echo "::warning::the released app stays open here"
+          fi
+          echo "::error::the ${{ matrix.arch }} app closed by itself"
+          exit 1
 
       # Job logs need a GitHub login to read; annotations do not.
       - name: Report why the build failed
