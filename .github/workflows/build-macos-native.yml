@@ -56,39 +56,46 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Judged by what is there afterwards, not by brew's exit code. On Intel,
-      # where Homebrew has no ready-made packages left, it compiled everything
-      # for two hours on 2026-12-29, installed it all, and still ended in an
-      # error because one package's `brew link` clashed with a file already on
-      # the runner.
       - name: Install libmpv, the bundler and create-dmg
+        if: matrix.arch == 'arm64'
+        run: brew install mpv dylibbundler create-dmg
+
+      # Homebrew has no ready-made packages for Intel any more. Compiling mpv
+      # and all it needs took three hours on 2026-12-30 and still ended without
+      # mpv. So the Intel app keeps the libmpv its own last release shipped
+      # (mpv 0.41.0, 48 libraries), checked against the file's known sum. To
+      # move to a newer mpv, point this at a dmg that has one.
+      - name: Take libmpv from the released Intel app
+        if: matrix.arch == 'x86_64'
+        env:
+          KIT_URL: https://github.com/samriddha1712/mahfin-desktop/releases/download/mac-v1.3.21/Mahfin-1.3.21-x86_64.dmg
+          KIT_SHA: 8199a6461003f8c91c2e1226ce219b3d3fba6fd90dc512c7dfe1ac0a469ae1c2
         run: |
-          # On the Intel runner a package that mpv needs could not be linked over
-          # files already there (python.org's Python is the likely one), and brew
-          # then left mpv itself uninstalled. So: link whatever was left unlinked,
-          # and ask again. What was compiled the first time is not compiled again.
-          set -o pipefail
-          if ! brew install mpv dylibbundler create-dmg 2>&1 | tee brew.log; then
-            grep -A6 -E "^Error:|Could not symlink" brew.log | head -30 | while IFS= read -r line; do
-              echo "::warning::brew: ${line//%/%25}"
-            done
-            for formula in $(brew list --formula -1); do
-              [ -e "$(brew --prefix)/var/homebrew/linked/$formula" ] || brew link --overwrite "$formula" || true
-            done
-            brew install mpv dylibbundler create-dmg || echo "::warning::brew install reported a problem; checking for what the build needs"
-          fi
-          missing=0
-          for tool in mpv dylibbundler create-dmg; do
-            command -v "$tool" || { echo "::error::$tool is not installed"; missing=1; }
+          set -euo pipefail
+          mkdir -p mpv-kit/include/mpv kit-mount
+          curl -fsSL --retry 3 -o kit.dmg "$KIT_URL"
+          echo "$KIT_SHA  kit.dmg" | shasum -a 256 -c -
+          # The image shows the first-launch note and wants a yes.
+          (yes || true) | PAGER=cat hdiutil attach -nobrowse -readonly -mountpoint "$PWD/kit-mount" kit.dmg >/dev/null
+          cp -R kit-mount/Mahfin.app/Contents/Frameworks mpv-kit/
+          cp kit-mount/Mahfin.app/Contents/Resources/cacert.pem mpv-kit/
+          hdiutil detach "$PWD/kit-mount"
+          for header in client render render_gl; do
+            curl -fsSL --retry 3 -o "mpv-kit/include/mpv/$header.h" \
+              "https://raw.githubusercontent.com/mpv-player/mpv/v0.41.0/include/mpv/$header.h"
           done
-          for file in lib/libmpv.dylib include/mpv/client.h; do
-            ls -l "$(brew --prefix)/$file" || { echo "::error::$file is not there"; missing=1; }
-          done
-          exit $missing
+          shasum -a 256 -c - <<'SUMS'
+          3c073236a09cb456c6e80587d5523c8771c32fb22ca014e0f99cc3d43905b75c  mpv-kit/include/mpv/client.h
+          192691941602052f00df0587f126246c48785a1cf21de68d22a92ea1908d1c55  mpv-kit/include/mpv/render.h
+          48662c0ed9872a14dd9e1684105c97f69f94a0414709c254c5d372adc41d2e69  mpv-kit/include/mpv/render_gl.h
+          SUMS
+          echo "MPV_KIT=$PWD/mpv-kit" >> "$GITHUB_ENV"
+          brew install create-dmg
 
       # The app asks for ao=avfoundation (MpvPlayer.swift); this says whether
       # the mpv being bundled was built with it.
       - name: mpv audio outputs
+        if: matrix.arch == 'arm64'
         run: mpv --ao=help | tee /dev/stderr | grep -q avfoundation && echo "::notice::mpv has ao=avfoundation" || echo "::warning::mpv has no ao=avfoundation; the app falls back to coreaudio"
 
       - name: Build Mahfin.app
@@ -98,10 +105,27 @@ jobs:
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           VERSION="$VERSION" macos/build.sh 2>&1 | tee build.log
 
+      # A library that will not load stops the app before its first line. This
+      # is the only Intel machine the app meets before somebody's own.
+      - name: The app starts and stays open
+        run: |
+          macos/build/Mahfin.app/Contents/MacOS/Mahfin > start.log 2>&1 &
+          app=$!
+          sleep 12
+          if kill -0 "$app" 2>/dev/null; then
+            echo "::notice::the ${{ matrix.arch }} app was still running after 12 seconds"
+            kill "$app"
+          else
+            head -20 start.log | while IFS= read -r line; do echo "::error::${line//%/%25}"; done
+            echo "::error::the ${{ matrix.arch }} app closed by itself"
+            exit 1
+          fi
+
       # Job logs need a GitHub login to read; annotations do not.
       - name: Report why the build failed
         if: failure()
         run: |
+          [ -f build.log ] || exit 0
           grep -E "error:|warning: unre|Undefined symbols|ld: |FAILED" build.log | head -40 | while IFS= read -r line; do
             echo "::error::${line//%/%25}"
           done
