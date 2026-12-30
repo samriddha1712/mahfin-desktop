@@ -265,7 +265,11 @@ final class WebShell: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMess
         case ("airplay", "pause"): airplay.pause()
         case ("airplay", "seekTo"): airplay.seekTo(ms: num(0))
         case ("airplay", "stop"): airplay.stop()
-        case ("system", "openExternalUrl"): WebShell.openExternally(URL(string: str(0)))
+        case ("system", "openExternalUrl"):
+            let url = URL(string: str(0))
+            // The update prompt's button. Anything else goes to the browser.
+            if let url, Updater.shared.start(url, over: webView.window) { break }
+            WebShell.openExternally(url)
         case ("window", "setCursorVisibility"): setCursorVisible(bool(0))
         case ("window", "setFullscreen"): setFullscreen(bool(0))
         case ("native", "route"): if let d = a.first as? [String: Any] { onNativeRoute?(d) }

@@ -172,11 +172,22 @@ jobs:
             "Mahfin-${VERSION}-${{ matrix.arch }}.dmg" "macos/build/Mahfin.app"
           ls -la Mahfin-*.dmg
 
+      # What the app downloads to update itself (Updater.swift): the bare app,
+      # with no disk image to open and no note to agree to.
+      - name: Update file
+        run: |
+          set -euo pipefail
+          zip="Mahfin-${VERSION}-${{ matrix.arch }}.zip"
+          ditto -c -k --norsrc --noextattr --keepParent macos/build/Mahfin.app "$zip"
+          mkdir unzipped && ditto -x -k "$zip" unzipped
+          codesign --verify --strict --deep unzipped/Mahfin.app
+          ls -la "$zip"
+
       - name: Attach to the release
         if: startsWith(github.ref, 'refs/tags/mac-v')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" Mahfin-*.dmg --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$GITHUB_REF_NAME" Mahfin-*.dmg Mahfin-*.zip --clobber --repo "$GITHUB_REPOSITORY"
 
       # A main build's dmg, for trying it out. Short-lived, and never allowed
       # to fail the build: a full artifact quota is not a broken app.

@@ -22,3 +22,14 @@ app is about 60–70 MB, almost all of it libmpv and its codecs.
   `Contents/Frameworks` (dylibbundler) and ad-hoc signs it.
 
 Built by `.github/workflows/build-macos-native.yml`; nothing is built locally.
+
+## Updates
+
+The app updates itself (`Sources/Updater.swift`): the web app's update prompt
+asks for `Mahfin-<version>-<arch>.dmg`, and the app fetches the `.zip` of the
+same name, checks its signature and swaps itself for it. That is why macOS asks
+about Mahfin at the first install only. `scripts/publish-mac-update.sh` in the
+web repository signs a release and puts it on the download server. To try a
+version nobody has been offered:
+
+    open -a Mahfin --args --update-to 1.3.24-beta.2
