@@ -66,6 +66,20 @@ else
     >/dev/null
 fi
 
+# dylibbundler points every search path a library had at the same folder, so one
+# that had two now has the same one twice. macOS 15 and up refuse to load that
+# when it was linked with the 15.4 SDK or later, as Homebrew's now are, and the
+# app closes on opening (macOS 27 lets it pass, which is how 1.3.22 went out).
+twice() { otool -l "$1" | awk '/cmd LC_RPATH/{getline; getline; print $2}' | sort | uniq -d | head -1; }
+for binary in "$APP/Contents/MacOS/Mahfin" "$APP/Contents/Frameworks"/*.dylib; do
+  for _ in 1 2 3 4 5 6 7 8; do
+    path="$(twice "$binary")"
+    [ -n "$path" ] || break
+    install_name_tool -delete_rpath "$path" "$binary" 2>/dev/null
+  done
+  [ -z "$(twice "$binary")" ] || { echo "error: $binary still has a search path twice"; exit 1; }
+done
+
 # Nothing may be left pointing outside the app: that opens on the machine that
 # built it and nowhere else.
 for binary in "$APP/Contents/MacOS/Mahfin" "$APP/Contents/Frameworks"/*.dylib; do
