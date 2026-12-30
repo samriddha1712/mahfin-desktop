@@ -56,8 +56,22 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Judged by what is there afterwards, not by brew's exit code. On Intel,
+      # where Homebrew has no ready-made packages left, it compiled everything
+      # for two hours on 2026-12-29, installed it all, and still ended in an
+      # error because one package's `brew link` clashed with a file already on
+      # the runner.
       - name: Install libmpv, the bundler and create-dmg
-        run: brew install mpv dylibbundler create-dmg
+        run: |
+          brew install mpv dylibbundler create-dmg || echo "::warning::brew install reported a problem; checking for what the build needs"
+          missing=0
+          for tool in mpv dylibbundler create-dmg; do
+            command -v "$tool" || { echo "::error::$tool is not installed"; missing=1; }
+          done
+          for file in lib/libmpv.dylib include/mpv/client.h; do
+            ls -l "$(brew --prefix)/$file" || { echo "::error::$file is not there"; missing=1; }
+          done
+          exit $missing
 
       # The app asks for ao=avfoundation (MpvPlayer.swift); this says whether
       # the mpv being bundled was built with it.
