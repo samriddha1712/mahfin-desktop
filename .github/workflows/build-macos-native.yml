@@ -63,7 +63,20 @@ jobs:
       # the runner.
       - name: Install libmpv, the bundler and create-dmg
         run: |
-          brew install mpv dylibbundler create-dmg || echo "::warning::brew install reported a problem; checking for what the build needs"
+          # On the Intel runner a package that mpv needs could not be linked over
+          # files already there (python.org's Python is the likely one), and brew
+          # then left mpv itself uninstalled. So: link whatever was left unlinked,
+          # and ask again. What was compiled the first time is not compiled again.
+          set -o pipefail
+          if ! brew install mpv dylibbundler create-dmg 2>&1 | tee brew.log; then
+            grep -A6 -E "^Error:|Could not symlink" brew.log | head -30 | while IFS= read -r line; do
+              echo "::warning::brew: ${line//%/%25}"
+            done
+            for formula in $(brew list --formula -1); do
+              [ -e "$(brew --prefix)/var/homebrew/linked/$formula" ] || brew link --overwrite "$formula" || true
+            done
+            brew install mpv dylibbundler create-dmg || echo "::warning::brew install reported a problem; checking for what the build needs"
+          fi
           missing=0
           for tool in mpv dylibbundler create-dmg; do
             command -v "$tool" || { echo "::error::$tool is not installed"; missing=1; }
