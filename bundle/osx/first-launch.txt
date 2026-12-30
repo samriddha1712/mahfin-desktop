@@ -24,7 +24,7 @@ THE ONE-LINE WAY
 
 All that command does is remove the "downloaded from the internet"
 mark macOS attaches to the app. It changes nothing inside the app, and
-you do it once per version.
+you do it once: from then on Mahfin updates itself.
 
 WITHOUT USING TERMINAL
 
@@ -56,7 +56,7 @@ account. Mahfin is not, so macOS treats it the same as anything
 else it has not seen before. It is the same app either way; the only
 difference is whether Apple has been paid to vouch for it.
 
-A version you download later is a new file as far as macOS is
-concerned, so it will ask once more.
+You do this once. When there is a new version, Mahfin offers it and
+installs it by itself, and macOS does not ask again.
 
 Click Agree to continue.

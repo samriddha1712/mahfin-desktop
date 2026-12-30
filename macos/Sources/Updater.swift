@@ -45,7 +45,13 @@ final class Updater {
 
     private struct Problem: LocalizedError {
         let errorDescription: String?
-        init(_ text: String) { errorDescription = text }
+        /// The update is not what Mahfin signed. The browser is not offered
+        /// then: it would fetch from the same place, and check nothing.
+        let refused: Bool
+        init(_ text: String, refused: Bool = false) {
+            errorDescription = text
+            self.refused = refused
+        }
     }
 
     private var work: Task<Void, Never>?
@@ -111,6 +117,12 @@ final class Updater {
     private func explain(_ error: Error, page: URL, on window: NSWindow) {
         let alert = NSAlert()
         alert.messageText = "Mahfin could not update itself"
+        if (error as? Problem)?.refused == true {
+            alert.informativeText = "\(error.localizedDescription)\n\nNothing has changed: you still have the version you had. Please try again later."
+            alert.addButton(withTitle: "OK")
+            alert.beginSheetModal(for: window)
+            return
+        }
         alert.informativeText = "\(error.localizedDescription)\n\nNothing has changed: you still have the version you had. You can also download the update and drag it into Applications."
         alert.addButton(withTitle: "Download in Browser")
         alert.addButton(withTitle: "Not Now")
@@ -182,7 +194,7 @@ final class Updater {
               let key = try? Curve25519.Signing.PublicKey(rawRepresentation: raw),
               key.isValidSignature(signature, for: note.signed),
               note.version == version, note.arch == Self.arch else {
-            throw Problem("The update is not signed by Mahfin, so it was not installed.")
+            throw Problem("The update is not signed by Mahfin, so it was not installed.", refused: true)
         }
         guard let offered = Version(version), let mine = Version(Self.current), mine < offered else {
             throw Problem("You already have this version or a newer one.")
@@ -228,7 +240,7 @@ final class Updater {
         }
         let sum = hash.finalize().map { String(format: "%02x", $0) }.joined()
         guard size == note.size, sum == note.sha256 else {
-            throw Problem("The update did not arrive in one piece.")
+            throw Problem("The update is not the file Mahfin signed, so it was not installed.", refused: true)
         }
 
         let out = folder.appendingPathComponent("new", isDirectory: true)
@@ -249,7 +261,7 @@ final class Updater {
         let flags = SecCSFlags(rawValue: kSecCSStrictValidate | kSecCSCheckAllArchitectures | kSecCSCheckNestedCode)
         guard SecStaticCodeCreateWithPath(app as CFURL, [], &code) == errSecSuccess, let code,
               SecStaticCodeCheckValidity(code, flags, nil) == errSecSuccess else {
-            throw Problem("The update is damaged.")
+            throw Problem("The update is damaged, so it was not installed.", refused: true)
         }
         return app
     }
